@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#0f1216">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Каса">
+  <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Офлайн-облік каси, ЗП та витрат шиномонтажу">
   <title>Каса шиномонтажу</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon-192.png" type="image/png">
-  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <style>
     :root {
       color-scheme: dark;
@@ -38,13 +42,14 @@
       color: var(--text);
       font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
     }
     .app {
       max-width: 640px;
       margin: 0 auto;
-      padding: calc(env(safe-area-inset-top) + 10px) 12px calc(96px + env(safe-area-inset-bottom));
+      padding: calc(env(safe-area-inset-top) + 10px) max(12px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     }
-    body.kbd .app { padding-bottom: 24px; }
+    body.kbd .app { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
     button, input { font: inherit; color: var(--text); }
     button {
       min-height: 52px;
@@ -55,7 +60,9 @@
       font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
+      -webkit-user-select: none;
       user-select: none;
+      -webkit-touch-callout: none;
     }
     button:active { filter: brightness(1.25); }
     button:disabled { opacity: .4; }
@@ -227,7 +234,7 @@
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
       display: flex; gap: 6px; justify-content: center;
       background: var(--panel); border-top: 1px solid var(--line);
-      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     }
     nav.tabs button { flex: 1; max-width: 170px; min-height: 60px; border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: .8rem; padding: 0 4px; }
     nav.tabs button .ic { font-size: 1.35rem; line-height: 1.1; }
@@ -236,9 +243,10 @@
 
     /* Нижня шторка (діалоги) */
     dialog.sheet {
-      width: 100%; max-width: 640px; margin: auto auto 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+      width: 100%; max-width: 640px; margin: auto auto 0;
+      padding: 16px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       border: 1px solid var(--line); border-bottom: 0; border-radius: 22px 22px 0 0;
-      background: var(--panel); color: var(--text); max-height: 92vh; overflow: auto;
+      background: var(--panel); color: var(--text); max-height: calc(100dvh - env(safe-area-inset-top) - 12px); overflow: auto; -webkit-overflow-scrolling: touch;
     }
     dialog.sheet::backdrop { background: rgba(0, 0, 0, .62); }
     dialog.sheet h3 { margin: 0 0 12px; font-size: 1.2rem; }
@@ -1357,18 +1365,36 @@
     });
   }
 
-  function exportFile() {
+  async function exportFile() {
     const data = JSON.stringify({ app: "kasa-shynomontazhu", v: 3, exportedAt: new Date().toISOString(), settings: state.settings, days: state.days }, null, 1);
-    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
-    const a = h("a", { href: url, download: `kasa-${todayISO()}.json` });
+    const name = `kasa-${todayISO()}.json`;
+    const blob = new Blob([data], { type: "application/json" });
+    const done = (msg) => {
+      state.settings.lastBackup = todayISO();
+      save();
+      renderSettings();
+      toast(msg);
+    };
+    // iOS (і частина Android): системне меню «Поділитися» з файлом — «Зберегти у Файли», Telegram, пошта…
+    let file = null;
+    try { file = new File([blob], name, { type: "application/json" }); } catch (_) { /* старий браузер */ }
+    if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Резервна копія каси" });
+        done("Резервну копію передано");
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") { toast("Експорт скасовано"); return; }
+        // інша помилка — пробуємо звичайне завантаження
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: name });
     document.body.append(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    state.settings.lastBackup = todayISO();
-    save();
-    renderSettings();
-    toast("Файл збережено в «Завантаження»");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    done("Файл збережено в «Завантаження»");
   }
 
   async function importFile(file) {
@@ -1421,13 +1447,19 @@
 
   // Свайп між «Хто сьогодні» і «Каса»
   function bindSwipe() {
-    const area = $("scr-today");
+    // Слухаємо весь документ: свайп працює і на порожньому місці під коротким вмістом
+    const area = document;
     let x0 = null, y0 = 0, t0 = 0;
     area.addEventListener("touchstart", (e) => {
       x0 = null;
-      if (e.touches.length !== 1 || e.target.closest(".chip.mark, input, .rt")) return;
-      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+      if (screen !== "today" || dlg.open || e.touches.length !== 1 || e.target.closest(".chip.mark, input, nav.tabs")) return;
+      const x = e.touches[0].clientX;
+      const edge = 32;   // зона системного жесту «назад» біля країв
+      if (x < edge || x > window.innerWidth - edge) return;
+      x0 = x; y0 = e.touches[0].clientY; t0 = Date.now();
     }, { passive: true });
+    // Система перехопила жест (напр. «назад» від краю) — свайп не рахуємо
+    area.addEventListener("touchcancel", () => { x0 = null; }, { passive: true });
     area.addEventListener("touchend", (e) => {
       if (x0 === null || closeSheet) return;
       const dx = e.changedTouches[0].clientX - x0;
@@ -1461,6 +1493,8 @@
       commit("День перераховано за поточними ставками");
     });
     bindSwipe();
+    // iOS Safari показує :active на кнопках лише за наявності touchstart-обробника
+    document.addEventListener("touchstart", () => {}, { passive: true });
 
     // Кнопки біля поля вводу не забирають фокус — клавіатура лишається відкритою
     for (const id of ["k-dot", "k-card", "k-add"]) $(id).addEventListener("pointerdown", (e) => e.preventDefault());

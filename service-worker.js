@@ -1,8 +1,8 @@
 "use strict";
 
 // Змініть версію, щоб примусово оновити кеш на телефонах
-const CACHE_NAME = "kasa-shynomontazhu-v3";
-const APP_FILES = ["./", "./index.html", "./calc.js", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+const CACHE_NAME = "kasa-shynomontazhu-v4";
+const APP_FILES = ["./", "./index.html", "./calc.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
