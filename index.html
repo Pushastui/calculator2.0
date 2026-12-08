@@ -1,0 +1,1579 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0f1216">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Офлайн-облік каси, ЗП та витрат шиномонтажу">
+  <title>Каса шиномонтажу</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1216;
+      --panel: #181d23;
+      --panel2: #222931;
+      --line: #313b45;
+      --text: #f2f4f6;
+      --muted: #9aa6b2;
+      --accent: #65d6a2;
+      --accent-ink: #0b1f15;
+      --card: #82bcff;
+      --card-bg: #14263a;
+      --card-line: #2e5079;
+      --div: #ffb85c;
+      --danger: #ff7f7f;
+      --warn-bg: #2a2216;
+      --warn-line: #5a4628;
+      --wc: var(--div);
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 10px) 12px calc(96px + env(safe-area-inset-bottom));
+    }
+    body.kbd .app { padding-bottom: 24px; }
+    button, input { font: inherit; color: var(--text); }
+    button {
+      min-height: 52px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--panel2);
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    button:active { filter: brightness(1.25); }
+    button:disabled { opacity: .4; }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn-danger { color: var(--danger); }
+    .btn-wide { width: 100%; }
+    input {
+      width: 100%;
+      min-height: 52px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--panel2);
+      font-size: 1.15rem;
+    }
+    input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    input.bad { outline: 2px solid var(--danger); }
+    [hidden] { display: none !important; }
+
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin: 10px 0; }
+    h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 10px; font-weight: 800; }
+    .hint { color: var(--muted); font-size: .85rem; margin: 8px 0 0; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { min-width: 0; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .num { font-variant-numeric: tabular-nums; }
+    .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--wc); flex: none; }
+
+    /* Дата */
+    .daterow { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
+    .datebox { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 56px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); font-weight: 800; font-size: 1.1rem; }
+    .datebox small { font-weight: 600; color: var(--muted); font-size: .75rem; }
+    .datebox small.today { color: var(--accent); }
+    .datebox input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
+    .daterow > button { font-size: 1.2rem; }
+    .past-banner { margin-top: 8px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: #ffdca8; border-radius: 14px; padding: 8px 8px 8px 12px; font-size: .9rem; }
+    .past-banner button { min-height: 42px; }
+
+    /* Сегменти */
+    .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 10px; }
+    .seg button { padding: 0 6px; font-size: .95rem; }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .seg.wrap { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+
+    /* Екрани «Хто сьогодні» / «Каса» */
+    .panes-dots { display: flex; justify-content: center; gap: 6px; margin: 6px 0 2px; }
+    .panes-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+    .panes-dots span.on { background: var(--accent); }
+    .pane { animation: pane-in .18s ease-out; }
+    @keyframes pane-in { from { opacity: .3; transform: translateX(var(--from, 0)); } to { opacity: 1; transform: none; } }
+    .crew-row { border-top: 1px solid var(--line); padding: 10px 0; }
+    .crew-row:first-child { border-top: 0; padding-top: 0; }
+    .crew-toggle { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; font-size: 1.1rem; }
+    .crew-toggle .box { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--wc); display: flex; align-items: center; justify-content: center; flex: none; font-size: 1rem; }
+    .crew-toggle[aria-pressed="true"] { border-color: var(--wc); }
+    .crew-toggle[aria-pressed="true"] .box { background: var(--wc); color: var(--accent-ink); }
+    .crew-toggle .role { margin-left: auto; color: var(--muted); font-size: .8rem; font-weight: 600; }
+    .crew-row .seg { margin-top: 8px; }
+    .kasa-head { margin-top: 4px; }
+    .kasa-head button { min-height: 44px; font-size: .95rem; }
+    .kasa-head .who { color: var(--muted); font-size: .9rem; text-align: right; }
+
+    /* Ввід */
+    #entry { font-size: 1.7rem; font-weight: 800; letter-spacing: .04em; min-height: 64px; font-variant-numeric: tabular-nums; }
+    .keys { display: grid; grid-template-columns: 1fr 1.35fr 1.6fr; gap: 8px; margin-top: 8px; }
+    .keys button { min-height: 62px; font-size: 1.05rem; padding: 0 4px; }
+    #k-dot { font-size: 2.2rem; line-height: 1; }
+    #k-card[aria-pressed="true"] { background: var(--card-bg); color: var(--card); border-color: var(--card); }
+    .card-on #entry { color: var(--card); }
+    .mark-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+    .mark-btns button { min-height: 50px; color: var(--wc); border: 2px solid var(--wc); background: transparent; font-size: .98rem; padding: 0 8px; }
+    .mark-btns button.out { border-style: dashed; }
+
+    /* Стрічка */
+    .ribbon { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .chip { min-height: 46px; padding: 0 12px; font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .chip.card { color: var(--card); background: var(--card-bg); border-color: var(--card-line); }
+    .chip.mark { color: var(--wc); background: transparent; border: 2px solid var(--wc); font-size: 1rem; touch-action: none; }
+    .chip.mark.out { border-style: dashed; }
+    .chip.mark.dragging { opacity: .45; }
+    .chip.drop-before { box-shadow: -5px 0 0 var(--accent); }
+    .chip.drop-after { box-shadow: 5px 0 0 var(--accent); }
+    .sep { color: var(--muted); font-weight: 800; }
+    .empty { color: var(--muted); }
+    .warn { margin-top: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: #ffdca8; border-radius: 12px; padding: 8px 12px; font-size: .88rem; }
+
+    /* Розрахунок */
+    .lbl { color: var(--muted); font-size: .85rem; font-weight: 600; }
+    .big { font-size: 2.6rem; font-weight: 850; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+    .mid { font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .accent { color: var(--accent); }
+    .card-c { color: var(--card); }
+    .div-c { color: var(--div); }
+    .tile { background: var(--panel2); border-radius: 14px; padding: 10px 12px; }
+    .small { color: var(--muted); font-size: .82rem; margin-top: 2px; }
+    .zp { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+    .zp .lbl { display: flex; align-items: center; gap: 6px; }
+    .zp .formula { font-size: .98rem; font-weight: 600; margin-top: 6px; line-height: 2.1; }
+    .zp .formula .part { min-height: 34px; padding: 0 8px; border-radius: 10px; font-size: .95rem; font-variant-numeric: tabular-nums; }
+    .zp .formula .part.manual { border-color: var(--div); color: var(--div); }
+    .road { margin-top: 10px; display: grid; grid-template-columns: 1fr 120px; gap: 8px; }
+    .toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+    /* Витрати */
+    .exp-item { width: 100%; display: flex; justify-content: space-between; gap: 10px; text-align: left; margin-top: 6px; font-weight: 600; }
+    .exp-item b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .exp-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Каса */
+    .tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .tiles3 .tile { padding: 8px; }
+    .tiles3 .mid { font-size: 1.25rem; }
+    .ledger { margin-top: 10px; }
+    .lrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+    .lrow b { font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+    .lrow.total { border-bottom: 0; font-weight: 800; }
+    .lrow.total b { font-size: 1.6rem; color: var(--div); }
+    .lrow .open-wrap { display: flex; gap: 6px; align-items: center; }
+    #b-open { width: 120px; text-align: right; font-weight: 700; min-height: 46px; }
+    #b-auto { min-height: 46px; padding: 0 10px; font-size: .85rem; }
+    .neg { color: var(--danger) !important; }
+    .pay { display: grid; gap: 8px; margin-top: 12px; }
+    .pay button { min-height: 58px; font-size: 1.05rem; }
+    .pay button.done { background: #15301f; border-color: var(--accent); color: var(--accent); }
+    .sumline { background: var(--panel2); border-radius: 12px; padding: 10px 12px; font-family: ui-monospace, "Roboto Mono", monospace; font-size: .95rem; overflow-wrap: anywhere; }
+
+    /* Історія */
+    .hist-item { width: 100%; display: block; text-align: left; margin-top: 8px; padding: 10px 12px; }
+    .hist-item .between { font-size: 1.05rem; }
+    .hist-item .sub { color: var(--muted); font-weight: 500; font-size: .85rem; margin-top: 3px; }
+    .hist-item .mode { color: var(--muted); font-weight: 600; font-size: .85rem; }
+    .hist-item .zps { margin-top: 4px; font-size: .95rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    .hist-item .zps span { color: var(--wc); }
+    .per-nav { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; margin-top: 8px; align-items: center; text-align: center; font-weight: 800; }
+    .stat { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+    .stat:last-child { border-bottom: 0; }
+    .stat b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .stat small { color: var(--muted); }
+    .exp-line { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .92rem; }
+    .exp-line .d { color: var(--muted); white-space: nowrap; }
+    .exp-line .n { flex: 1; }
+    .exp-line b { font-variant-numeric: tabular-nums; }
+
+    /* Ставки */
+    .rt { display: grid; grid-template-columns: 64px 1fr 1fr; gap: 8px 6px; align-items: center; margin-top: 10px; }
+    .rt .hd { color: var(--muted); font-size: .8rem; font-weight: 700; text-align: center; }
+    .rt .rl { color: var(--muted); font-size: .85rem; font-weight: 700; }
+    .rt .cell { display: grid; grid-template-columns: 38px 1fr 38px; gap: 3px; }
+    .rt .cell button { min-height: 46px; padding: 0; font-size: 1.2rem; border-radius: 10px; }
+    .rt .cell input { min-height: 46px; padding: 4px; text-align: center; font-weight: 800; font-size: 1.05rem; border-radius: 10px; }
+    .rt.off { opacity: .45; pointer-events: none; }
+
+    /* Налаштування */
+    label.field { display: block; margin-top: 10px; }
+    label.field > span { display: block; color: var(--muted); font-size: .85rem; margin-bottom: 4px; }
+    .w-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+    .w-row .nm { flex: 1; min-width: 0; }
+    .w-row .nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .w-row .nm small { color: var(--muted); }
+    .w-row button { min-height: 44px; min-width: 44px; padding: 0 10px; }
+    .tests { margin-top: 10px; font-size: .88rem; }
+    .tests div { padding: 3px 0; }
+    .tests .ok { color: var(--accent); }
+    .tests .fail { color: var(--danger); }
+
+    /* Навігація */
+    nav.tabs {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+      display: flex; gap: 6px; justify-content: center;
+      background: var(--panel); border-top: 1px solid var(--line);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    }
+    nav.tabs button { flex: 1; max-width: 170px; min-height: 60px; border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: .8rem; padding: 0 4px; }
+    nav.tabs button .ic { font-size: 1.35rem; line-height: 1.1; }
+    nav.tabs button[aria-current="page"] { color: var(--accent); background: var(--panel2); }
+    body.kbd nav.tabs { display: none; }
+
+    /* Нижня шторка (діалоги) */
+    dialog.sheet {
+      width: 100%; max-width: 640px; margin: auto auto 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+      border: 1px solid var(--line); border-bottom: 0; border-radius: 22px 22px 0 0;
+      background: var(--panel); color: var(--text); max-height: 92vh; overflow: auto;
+    }
+    dialog.sheet::backdrop { background: rgba(0, 0, 0, .62); }
+    dialog.sheet h3 { margin: 0 0 12px; font-size: 1.2rem; }
+    dialog.sheet p { margin: 0 0 12px; }
+    .sheet-btns { display: grid; gap: 8px; margin-top: 12px; }
+    .sheet-btns.two { grid-template-columns: 1fr 1fr; }
+    .sheet-btns .wbtn { color: var(--wc); border: 2px solid var(--wc); background: transparent; }
+    .sheet-btns .wbtn[aria-pressed="true"] { background: var(--wc); color: var(--accent-ink); }
+    .big-input { font-size: 1.8rem !important; font-weight: 800; min-height: 64px !important; }
+    .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .suggest button { min-height: 40px; font-size: .9rem; font-weight: 600; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
+      background: #2b333c; color: var(--text); padding: 10px 16px; border-radius: 12px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: .2s; z-index: 20; max-width: calc(100% - 32px); text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.bad { background: #4a2020; }
+  </style>
+</head>
+<body>
+  <main class="app">
+
+    <!-- ============ СЬОГОДНІ ============ -->
+    <section id="scr-today">
+      <div class="panes-dots" aria-hidden="true"><span id="dot-crew"></span><span id="dot-kasa"></span></div>
+
+      <!-- Екран 1: Хто сьогодні -->
+      <div id="pane-crew" class="pane">
+        <div class="daterow" style="margin-top:4px">
+          <button type="button" id="d-prev" aria-label="Попередній день">◀</button>
+          <label class="datebox"><span id="d-label"></span><small id="d-sub"></small><input type="date" id="d-input" aria-label="Дата"></label>
+          <button type="button" id="d-next" aria-label="Наступний день">▶</button>
+        </div>
+        <div id="past-banner" class="past-banner between" hidden>
+          <span id="past-text"></span>
+          <button type="button" id="d-today">До сьогодні</button>
+        </div>
+
+        <div class="card">
+          <h2>Хто сьогодні</h2>
+          <div id="crew-list"></div>
+          <div id="setup-banner" hidden>
+            <p class="empty" style="margin:0 0 10px">Робітників ще немає. Додайте себе, напарників і шефа.</p>
+            <button type="button" class="btn-wide" data-go="settings">Додати робітників</button>
+          </div>
+        </div>
+
+        <div id="stale-banner" class="past-banner" hidden>
+          <div id="stale-text"></div>
+          <button type="button" id="stale-fix" style="margin-top:6px" class="btn-wide">Взяти поточні ставки й дорогу</button>
+        </div>
+
+        <button type="button" id="to-kasa" class="btn-wide btn-primary" style="margin-top:4px">Далі → Каса</button>
+        <p class="hint" style="text-align:center">або свайп — перехід до каси</p>
+      </div>
+
+      <!-- Екран 2: Каса -->
+      <div id="pane-kasa" class="pane" hidden>
+        <div class="kasa-head between">
+          <button type="button" id="to-crew">◀ Хто сьогодні</button>
+          <div class="who"><b id="k-date"></b><br><span id="k-crew"></span></div>
+        </div>
+
+        <div class="card" id="entry-card">
+          <input id="entry" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="500.600.1000" aria-label="Суми">
+          <div class="keys">
+            <button type="button" id="k-dot" aria-label="Крапка">.</button>
+            <button type="button" id="k-card" aria-pressed="false">💳 Картка</button>
+            <button type="button" id="k-add" class="btn-primary">Додати</button>
+          </div>
+          <div class="mark-btns" id="mark-btns"></div>
+          <p class="hint">Суми через крапку: 500.600.1000 · «к» в кінці або 💳 — картка · хто прийшов чи пішов — кнопками вище</p>
+        </div>
+
+        <div class="card">
+          <h2 id="rib-title">Записи</h2>
+          <div id="ribbon" class="ribbon"></div>
+          <p class="hint" id="rib-hint" hidden>Позначку можна перетягнути або натиснути, щоб змінити.</p>
+          <div id="warns"></div>
+        </div>
+
+        <div class="card">
+          <div class="lbl">Загальна каса дня</div>
+          <div class="big" id="r-total">0</div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="tile"><div class="lbl">Готівкою</div><div class="mid" id="r-cash">0</div></div>
+            <div class="tile"><div class="lbl">💳 На картку</div><div class="mid card-c" id="r-card">0</div></div>
+          </div>
+          <div id="zp-list"></div>
+          <p class="hint" id="r-step"></p>
+        </div>
+
+        <div class="card">
+          <div class="between">
+            <h2 style="margin:0">Витрати <span id="exp-sum" class="num"></span></h2>
+            <button type="button" id="exp-add">+ Витрата</button>
+          </div>
+          <div id="exp-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Каса (готівка)</h2>
+          <div class="tiles3">
+            <div class="tile"><div class="lbl">Готівки зароблено за день</div><div class="mid" id="t-cash">0</div></div>
+            <div class="tile"><div class="lbl">Витрати</div><div class="mid" id="t-exp">0</div></div>
+            <div class="tile"><div class="lbl">Залишок у касі</div><div class="mid div-c" id="t-close">0</div></div>
+          </div>
+          <div class="ledger">
+            <div class="lrow">
+              <span>На початок дня<br><small class="small" id="b-open-src"></small></span>
+              <span class="open-wrap">
+                <button type="button" id="b-auto" hidden>авто</button>
+                <input id="b-open" type="text" inputmode="numeric" autocomplete="off" aria-label="Залишок на початок дня">
+              </span>
+            </div>
+            <div class="lrow"><span>+ готівка за день</span><b id="b-cash">0</b></div>
+            <div class="lrow"><span>− видані ЗП</span><b id="b-paid">0</b></div>
+            <div class="lrow"><span>− витрати</span><b id="b-exp">0</b></div>
+            <div class="lrow total"><span>= Залишок у касі</span><b id="b-close">0</b></div>
+          </div>
+          <div class="pay" id="pay-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Підсумок дня</h2>
+          <div class="sumline" id="sumline"></div>
+          <div class="grid2" style="margin-top:8px">
+            <button type="button" id="copy-sum">Копіювати</button>
+            <button type="button" id="del-day" class="btn-danger">Видалити день</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ІСТОРІЯ ============ -->
+    <section id="scr-history" hidden>
+      <div class="seg" id="per-kind" role="group" aria-label="Період" style="margin-top:8px">
+        <button type="button" data-kind="week">Тиждень</button>
+        <button type="button" data-kind="month">Місяць</button>
+        <button type="button" data-kind="all">Усі</button>
+        <button type="button" data-kind="custom">Дати</button>
+      </div>
+      <div class="per-nav" id="per-nav">
+        <button type="button" id="per-prev" aria-label="Попередній період">◀</button>
+        <span id="per-label"></span>
+        <button type="button" id="per-next" aria-label="Наступний період">▶</button>
+      </div>
+      <div class="grid2" id="per-custom" hidden style="margin-top:8px">
+        <label class="field" style="margin:0"><span>Від</span><input type="date" id="per-from"></label>
+        <label class="field" style="margin:0"><span>До</span><input type="date" id="per-to"></label>
+      </div>
+      <div class="card" id="per-sum"></div>
+      <div class="card">
+        <h2>Дні</h2>
+        <div id="hist-list"></div>
+      </div>
+      <div class="card">
+        <h2>Витрати за період <span id="per-exp-sum" class="num"></span></h2>
+        <div id="per-exp"></div>
+      </div>
+    </section>
+
+    <!-- ============ СТАВКИ ============ -->
+    <section id="scr-rates" hidden>
+      <div class="seg wrap" id="rt-who" role="group" aria-label="Чия таблиця" style="margin-top:8px"></div>
+      <div class="card">
+        <h2 id="rt-title">Ставки, %</h2>
+        <button type="button" id="rt-own" class="btn-wide toggle" hidden></button>
+        <p class="hint" id="rt-own-hint" hidden></p>
+        <div id="rt-table"></div>
+        <button type="button" id="rt-reset" class="btn-wide" style="margin-top:12px">Скинути за замовчуванням</button>
+        <p class="hint">Відсоток робітника залежно від того, скільки ще робітників поруч і чи є шеф. Крок 0,5%.
+          Зміна діє лише на нові дні: кожен день зберігає ставки й дорогу, що діяли того дня.</p>
+      </div>
+    </section>
+
+    <!-- ============ НАЛАШТУВАННЯ ============ -->
+    <section id="scr-settings" hidden>
+      <div class="card" style="margin-top:8px">
+        <h2>Робітники</h2>
+        <div id="w-list"></div>
+        <button type="button" id="w-add" class="btn-wide btn-primary" style="margin-top:10px">+ Додати робітника</button>
+        <p class="hint">Шефу ЗП не рахується, але його присутність впливає на ставки. Дорога додається до ЗП в день, коли робітник працював, і фіксується в кожному дні.</p>
+      </div>
+      <div class="card">
+        <h2>Резервна копія</h2>
+        <button type="button" id="exp-btn" class="btn-wide btn-primary">Експорт (зберегти файл)</button>
+        <button type="button" id="imp-btn" class="btn-wide" style="margin-top:8px">Імпорт з файлу</button>
+        <input type="file" id="imp-file" accept=".json,application/json" hidden>
+        <p class="hint" id="backup-info"></p>
+      </div>
+      <div class="card">
+        <h2>Застосунок</h2>
+        <button type="button" id="install-btn" class="btn-wide btn-primary" hidden>Встановити на телефон</button>
+        <button type="button" id="test-btn" class="btn-wide" style="margin-top:8px">Перевірити розрахунки</button>
+        <div id="test-out" class="tests"></div>
+        <p class="hint">Дані зберігаються лише на цьому телефоні. Робіть експорт регулярно.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Розділи">
+    <button type="button" data-go="today" aria-current="page"><span class="ic">🧾</span>Сьогодні</button>
+    <button type="button" data-go="history"><span class="ic">📅</span>Історія</button>
+    <button type="button" data-go="rates"><span class="ic">％</span>Ставки</button>
+    <button type="button" data-go="settings"><span class="ic">⚙️</span>Налаштування</button>
+  </nav>
+
+  <dialog class="sheet" id="sheet"></dialog>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="./calc.js"></script>
+  <script>
+  "use strict";
+
+  /* =====================================================================
+     ЗАСТОСУНОК (розрахунки — у calc.js)
+     ===================================================================== */
+  const STORE = "kasa-shynomontazhu-v3";
+  // Дані попередніх версій не переносяться — при першому запуску v3 їх прибираємо
+  const OLD_STORES = ["kasa-shynomontazhu-v2", "tire-cash-register-v1"];
+  const PALETTE = ["#65d6a2", "#82bcff", "#ffb85c", "#ff8fb1", "#c59bff", "#5fd8e8", "#e8d65f", "#ff9f7a"];
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, "0");
+  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayISO = () => iso(new Date());
+  const parseISO = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); };
+  const WD = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+  const WD_FULL = ["неділя", "понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота"];
+  const MONTHS = ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
+  const dmy = (s) => { const d = parseISO(s); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+  const shortDate = (s) => { const d = parseISO(s); return `${WD[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`; };
+  const fmt = (n) => n.toLocaleString("uk-UA");
+  const fmtX = (n) => n.toLocaleString("uk-UA", { maximumFractionDigits: 4 });
+  const fmtR = (n) => String(n).replace(".", ",");
+  const parseAmt = (s) => { const t = String(s).replace(/\s/g, ""); return /^\d+$/.test(t) && Number.isSafeInteger(Number(t)) ? Number(t) : null; };
+  const parseRate = (s) => { const n = Number(String(s).replace(",", ".").replace("%", "").trim()); return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : null; };
+
+  let state = load();
+  let cur = todayISO();
+  let followToday = true;
+  let cardNext = false;
+  let screen = "today";
+  let pane = "crew";
+  let ratesWho = "shared";
+  let drafts = {};            // незбережені дні (лише перегляд), щоб знімок не змінювався між рендерами
+  const period = { kind: "week", offset: 0 };
+
+  function load() {
+    let raw = null;
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (OLD_STORES.some((old) => key === old || key.startsWith(`${old}-broken-`))) localStorage.removeItem(key);
+      }
+      raw = localStorage.getItem(STORE);
+      if (raw) return Calc.normalizeState(JSON.parse(raw));
+    } catch (err) {
+      // Не затираємо пошкоджені дані: відкладаємо копію
+      try { if (raw) localStorage.setItem(`${STORE}-broken-${Date.now()}`, raw); } catch (_) { /* немає місця */ }
+      setTimeout(() => toast(`Не вдалося прочитати дані: ${err.message}`, true), 300);
+    }
+    return { v: 3, settings: Calc.defaultSettings(), days: {} };
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(state));
+    } catch (err) {
+      toast(`Не вдалося зберегти: ${err.message}`, true);
+    }
+  }
+
+  const S = () => state.settings;
+  const workerById = (id) => S().workers.find((w) => w.id === id);
+
+  // Хто на зміні в новому дні — як в останньому попередньому дні
+  function prevCrew(date) {
+    const prev = Object.keys(state.days).filter((d) => d < date && state.days[d].crew.length).sort().pop();
+    if (!prev) return [];
+    return state.days[prev].crew.filter((c) => workerById(c.id)).map((c) => ({ id: c.id, start: true }));
+  }
+  const viewDay = () => state.days[cur] || (drafts[cur] ||= Calc.newDay(cur, S(), prevCrew(cur)));
+  function editDay() {
+    if (!state.days[cur]) { state.days[cur] = viewDay(); delete drafts[cur]; }
+    return state.days[cur];
+  }
+  const settingsChanged = () => { drafts = {}; };
+
+  function colorOf(id, day) {
+    const w = workerById(id);
+    if (w) return PALETTE[w.color % PALETTE.length];
+    const k = day ? day.crew.findIndex((c) => c.id === id) : 0;
+    return PALETTE[Math.max(k, 0) % PALETTE.length];
+  }
+  const wc = (id, day) => `--wc:${colorOf(id, day)}`;
+
+  function commit(msg) {
+    save();
+    render();
+    if (msg) toast(msg);
+  }
+
+  function h(tag, props = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k === "value") el.value = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    el.append(...kids.flat().filter((x) => x != null && x !== false));
+    return el;
+  }
+
+  let toastTimer = 0;
+  function toast(msg, bad = false) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = `toast show${bad ? " bad" : ""}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = "toast"; }, bad ? 3500 : 1800);
+  }
+
+  /* ---------- Шторка-діалог ---------- */
+  const dlg = $("sheet");
+  let closeSheet = null;
+  let ignorePop = false;
+
+  function sheet(title, build) {
+    if (closeSheet) closeSheet(undefined);
+    return new Promise((resolve) => {
+      let done = false;
+      const close = (value, fromBack = false) => {
+        if (done) return;
+        done = true;
+        closeSheet = null;
+        if (dlg.open) dlg.close();
+        // Прибираємо запис історії, якщо одразу не відкрилась наступна шторка
+        if (!fromBack) {
+          setTimeout(() => {
+            if (!closeSheet && history.state && history.state.sheet) { ignorePop = true; history.back(); }
+          }, 60);
+        }
+        resolve(value);
+      };
+      closeSheet = close;
+      const paint = () => dlg.replaceChildren(h("h3", { text: typeof title === "function" ? title() : title }), ...[].concat(build(close, paint)));
+      paint();
+      dlg.showModal();
+      if (!(history.state && history.state.sheet)) history.pushState({ sheet: true }, "");
+      const first = dlg.querySelector("input");
+      if (first) { first.focus(); first.select(); }
+    });
+  }
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); if (closeSheet) closeSheet(undefined); });
+  dlg.addEventListener("click", (e) => {
+    if (e.target !== dlg || !closeSheet) return;
+    const r = dlg.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) closeSheet(undefined);
+  });
+  // Кнопка «Назад» на Android закриває шторку, а не застосунок
+  window.addEventListener("popstate", () => {
+    if (ignorePop) { ignorePop = false; return; }
+    if (closeSheet) closeSheet(undefined, true);
+  });
+
+  function confirmBox(text, okLabel = "Видалити", danger = true) {
+    return sheet("Підтвердження", (close) => [
+      h("p", { text }),
+      h("div", { class: "sheet-btns two" },
+        h("button", { type: "button", onclick: () => close(false) }, "Скасувати"),
+        h("button", { type: "button", class: danger ? "btn-danger" : "btn-primary", onclick: () => close(true) }, okLabel))
+    ]).then(Boolean);
+  }
+
+  function askAmount(title, value, hint) {
+    const inp = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", class: "big-input", value: value ?? "" });
+    return sheet(title, (close) => {
+      const ok = () => {
+        const a = parseAmt(inp.value);
+        if (a === null) { inp.classList.add("bad"); return; }
+        close(a);
+      };
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
+      return [
+        hint ? h("p", { class: "hint", text: hint }) : null,
+        inp,
+        h("div", { class: "sheet-btns two" },
+          h("button", { type: "button", onclick: () => close(null) }, "Скасувати"),
+          h("button", { type: "button", class: "btn-primary", onclick: ok }, "OK"))
+      ];
+    }).then((v) => v ?? null);
+  }
+
+  /* ---------- Хто на зміні ---------- */
+  function presentAtEnd(day) {
+    const present = new Set(day.crew.filter((c) => c.start).map((c) => c.id));
+    for (const { m } of Calc.sortedMarks(day)) {
+      if (m.t === "in") present.add(m.w); else present.delete(m.w);
+    }
+    return present;
+  }
+
+  async function toggleCrew(id) {
+    const day = viewDay();
+    const inCrew = day.crew.find((c) => c.id === id);
+    if (inCrew) {
+      const nMarks = day.marks.filter((m) => m.w === id).length;
+      const paid = day.paid[id] != null;
+      if (nMarks || paid) {
+        const what = [nMarks ? `позначки (${nMarks})` : null, paid ? "видача ЗП" : null].filter(Boolean).join(" і ");
+        if (!(await confirmBox(`Прибрати ${inCrew.name} зі зміни? Його ${what} буде видалено.`, "Прибрати"))) return;
+      }
+      Calc.removeFromCrew(editDay(), id);
+    } else {
+      // Якщо записи вже є — найімовірніше, людина приходить пізніше
+      Calc.addToCrew(editDay(), S(), id, day.items.length === 0);
+    }
+    commit();
+  }
+
+  function setStart(id, start) {
+    const c = editDay().crew.find((x) => x.id === id);
+    if (!c) return;
+    c.start = start;
+    commit();
+  }
+
+  function staleCrew(day) {
+    return day.crew.filter((c) => {
+      const w = workerById(c.id);
+      return w && (JSON.stringify(c.rates) !== JSON.stringify(Calc.ratesFor(S(), w)) || (w.role === "worker" && c.road.a !== w.road));
+    });
+  }
+
+  /* ---------- Записи та позначки ---------- */
+  function addFromInput() {
+    const inp = $("entry");
+    const text = inp.value.trim();
+    if (!text) return true;
+    const day = viewDay();
+    const p = Calc.parseInput(text, cardNext, day.crew);
+    if (p.error) { toast(p.error, true); inp.classList.add("bad"); inp.focus(); return false; }
+    inp.classList.remove("bad");
+    if (!p.items.length && !p.marks.length) return true;
+    Calc.appendParsed(editDay(), p);
+    inp.value = "";
+    setCard(false);
+    commit();
+    return true;
+  }
+
+  function addMark(w, t) {
+    if (!addFromInput()) return;
+    const day = editDay();
+    day.marks.push({ i: day.items.length, w, t });
+    const c = day.crew.find((x) => x.id === w);
+    commit(`${t === "in" ? "●" : "○"} ${c.name} ${t === "in" ? "прийшов" : "пішов"}`);
+  }
+
+  function moveMark(k, pos) {
+    const day = editDay();
+    const m = day.marks.splice(k, 1)[0];
+    m.i = Math.min(Math.max(pos, 0), day.items.length);
+    day.marks.push(m);   // у межах однієї позиції — після інших позначок
+    commit();
+  }
+
+  function setCard(on) {
+    cardNext = on;
+    $("k-card").setAttribute("aria-pressed", String(on));
+    $("entry-card").classList.toggle("card-on", on);
+  }
+
+  // Вибір позначки: хто і прийшов/пішов
+  function chooseMark(title) {
+    const day = viewDay();
+    return sheet(title, (close) => [
+      h("div", { class: "sheet-btns two" }, day.crew.flatMap((c) => [
+        h("button", { type: "button", class: "wbtn", style: wc(c.id, day), onclick: () => close({ w: c.id, t: "in" }) }, `● ${c.name} прийшов`),
+        h("button", { type: "button", class: "wbtn", style: `${wc(c.id, day)};border-style:dashed`, onclick: () => close({ w: c.id, t: "out" }) }, `○ ${c.name} пішов`)
+      ])),
+      h("div", { class: "sheet-btns" }, h("button", { type: "button", onclick: () => close(null) }, "Скасувати"))
+    ]).then((v) => v ?? null);
+  }
+
+  function entrySheet(i) {
+    const day = state.days[cur];
+    const it = day.items[i];
+    let card = it.card;
+    const inp = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", class: "big-input", value: it.a });
+    sheet(`Запис ${i + 1}: ${it.a}${it.card ? "к" : ""}`, (close, paint) => {
+      const saveIt = () => {
+        const a = parseAmt(inp.value);
+        if (!a) { inp.classList.add("bad"); return; }
+        it.a = a;
+        it.card = card;
+        close();
+        commit("Запис змінено");
+      };
+      inp.onkeydown = (e) => { if (e.key === "Enter") saveIt(); };
+      return [
+        inp,
+        h("div", { class: "seg" },
+          h("button", { type: "button", "aria-pressed": String(!card), onclick: () => { card = false; paint(); } }, "💵 Готівка"),
+          h("button", { type: "button", "aria-pressed": String(card), onclick: () => { card = true; paint(); } }, "💳 Картка")),
+        h("div", { class: "sheet-btns" },
+          h("button", { type: "button", class: "btn-primary", onclick: saveIt }, "Зберегти"),
+          day.crew.length ? h("button", { type: "button", onclick: async () => {
+            close();
+            const mk = await chooseMark(`Позначка перед записом ${it.a}${it.card ? "к" : ""}`);
+            if (!mk) return;
+            day.marks.push({ i, w: mk.w, t: mk.t });
+            commit("Позначку вставлено");
+          } }, "● Вставити позначку перед цим записом") : null,
+          h("button", { type: "button", class: "btn-danger", onclick: async () => {
+            close();
+            if (!(await confirmBox(`Видалити запис ${it.a}${it.card ? "к" : ""}?`))) return;
+            Calc.removeItem(day, i);
+            commit("Запис видалено");
+          } }, "Видалити"),
+          h("button", { type: "button", onclick: () => close() }, "Закрити"))
+      ];
+    });
+  }
+
+  function markSheet(k) {
+    const day = state.days[cur];
+    const m = day.marks[k];
+    const nameOf = (id) => day.crew.find((c) => c.id === id).name;
+    sheet(() => `${m.t === "in" ? "●" : "○"} ${nameOf(m.w)} ${m.t === "in" ? "прийшов" : "пішов"}`, (close, paint) => {
+      const n = day.items.length;
+      const at = Math.min(m.i, n);
+      const upd = () => { save(); render(); paint(); };
+      return [
+        h("p", { class: "hint", text: at === 0 ? "Стоїть на початку дня." : at >= n ? "Стоїть у кінці стрічки — наступні записи підуть після неї." : `Після ${at}-го запису (${day.items[at - 1].a}), перед ${day.items[at].a}.` }),
+        h("div", { class: "seg" },
+          h("button", { type: "button", "aria-pressed": String(m.t === "in"), onclick: () => { m.t = "in"; upd(); } }, "● прийшов"),
+          h("button", { type: "button", "aria-pressed": String(m.t === "out"), onclick: () => { m.t = "out"; upd(); } }, "○ пішов")),
+        day.crew.length > 1 ? h("div", { class: "sheet-btns two" }, day.crew.map((c) =>
+          h("button", { type: "button", class: "wbtn", style: wc(c.id, day), "aria-pressed": String(m.w === c.id), onclick: () => { m.w = c.id; upd(); } }, c.name))) : null,
+        h("div", { class: "sheet-btns two" },
+          h("button", { type: "button", disabled: at === 0, onclick: () => { m.i = at - 1; upd(); } }, "◀ Раніше"),
+          h("button", { type: "button", disabled: at >= n, onclick: () => { m.i = at + 1; upd(); } }, "Пізніше ▶")),
+        h("div", { class: "sheet-btns" },
+          h("button", { type: "button", class: "btn-danger", onclick: () => {
+            close();
+            day.marks.splice(day.marks.indexOf(m), 1);
+            commit("Позначку видалено");
+          } }, "Видалити позначку"),
+          h("button", { type: "button", class: "btn-primary", onclick: () => close() }, "Готово"))
+      ];
+    });
+  }
+
+  // Перетягування позначки по стрічці; короткий дотик — відкрити позначку
+  function bindMarkDrag(chip, k) {
+    chip.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
+      const rb = $("ribbon");
+      const x0 = e.clientX, y0 = e.clientY;
+      let dragging = false;
+      let target = null;
+      try { chip.setPointerCapture(e.pointerId); } catch (_) { /* старий браузер */ }
+      const clearDrop = () => rb.querySelectorAll(".drop-before, .drop-after").forEach((el) => el.classList.remove("drop-before", "drop-after"));
+      const onMove = (ev) => {
+        if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+        dragging = true;
+        chip.classList.add("dragging");
+        const items = [...rb.querySelectorAll(".chip[data-i]")];
+        clearDrop();
+        if (!items.length) { target = 0; return; }
+        let best = null, bestD = Infinity;
+        for (const el of items) {
+          const r = el.getBoundingClientRect();
+          const dx = ev.clientX < r.left ? r.left - ev.clientX : ev.clientX > r.right ? ev.clientX - r.right : 0;
+          const dy = ev.clientY < r.top ? r.top - ev.clientY : ev.clientY > r.bottom ? ev.clientY - r.bottom : 0;
+          const d = dy * 3 + dx;
+          if (d < bestD) { bestD = d; best = { el, r }; }
+        }
+        const i = Number(best.el.dataset.i);
+        const after = ev.clientX > best.r.left + best.r.width / 2;
+        target = after ? i + 1 : i;
+        if (after) best.el.classList.add("drop-after"); else best.el.classList.add("drop-before");
+      };
+      const onUp = () => {
+        chip.removeEventListener("pointermove", onMove);
+        chip.removeEventListener("pointerup", onUp);
+        chip.removeEventListener("pointercancel", onCancel);
+        clearDrop();
+        chip.classList.remove("dragging");
+        if (!dragging) markSheet(k);
+        else if (target !== null) moveMark(k, target);
+      };
+      const onCancel = () => { dragging = true; target = null; onUp(); };
+      chip.addEventListener("pointermove", onMove);
+      chip.addEventListener("pointerup", onUp);
+      chip.addEventListener("pointercancel", onCancel);
+    });
+    // Клавіатура / зчитувач екрана
+    chip.addEventListener("click", (e) => { if (e.detail === 0) markSheet(k); });
+  }
+
+  /* ---------- Ставка відрізка вручну ---------- */
+  function partSheet(w, p) {
+    const inp = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "big-input", value: fmtR(p.rate) });
+    const who = p.others ? `ще ${p.others} робітн.` : "сам";
+    sheet(`${w.name}: ставка відрізка`, (close) => {
+      const set = (v) => {
+        const day = editDay();
+        if (v === null) delete day.ovr[p.key]; else day.ovr[p.key] = v;
+        close();
+        commit(v === null ? "Ставка — за таблицею" : "Ставку відрізка змінено");
+      };
+      const ok = () => {
+        const v = parseRate(inp.value);
+        if (v === null) { inp.classList.add("bad"); return; }
+        set(v === p.auto ? null : v);
+      };
+      const step = (d) => { const v = parseRate(inp.value) ?? p.rate; inp.value = fmtR(Math.min(100, Math.max(0, Math.round((v + d) * 2) / 2))); };
+      inp.onkeydown = (e) => { if (e.key === "Enter") ok(); };
+      return [
+        h("p", { class: "hint", text: `Записи ${p.from + 1}–${p.to}: ${fmt(p.sum)} грн · ${who}${p.boss ? ", шеф є" : ""} · за таблицею ${fmtR(p.auto)}%` }),
+        h("div", { class: "row" },
+          h("button", { type: "button", style: "width:64px", onclick: () => step(-0.5) }, "−"),
+          inp,
+          h("button", { type: "button", style: "width:64px", onclick: () => step(0.5) }, "+")),
+        h("div", { class: "sheet-btns" },
+          h("button", { type: "button", class: "btn-primary", onclick: ok }, "Зберегти"),
+          p.manual ? h("button", { type: "button", onclick: () => set(null) }, `Як у таблиці (${fmtR(p.auto)}%)`) : null,
+          h("button", { type: "button", onclick: () => close() }, "Скасувати"))
+      ];
+    });
+  }
+
+  /* ---------- Витрати ---------- */
+  function recentNotes() {
+    const seen = new Set();
+    for (const date of Object.keys(state.days).sort().reverse()) {
+      for (const e of state.days[date].exp) if (e.note) seen.add(e.note);
+      if (seen.size >= 8) break;
+    }
+    return [...seen].slice(0, 8);
+  }
+
+  function expenseSheet(idx) {
+    const existing = idx == null ? null : state.days[cur].exp[idx];
+    const amt = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", class: "big-input", placeholder: "Сума", value: existing ? existing.a : "" });
+    const note = h("input", { type: "text", autocomplete: "off", placeholder: "На що: латки, герметик…", value: existing ? existing.note : "" });
+    sheet(existing ? "Витрата" : "Нова витрата (готівка з каси)", (close) => {
+      const ok = () => {
+        const a = parseAmt(amt.value);
+        if (!a) { amt.classList.add("bad"); amt.focus(); return; }
+        const rec = { a, note: note.value.trim() };
+        const day = editDay();
+        if (existing) day.exp[idx] = rec; else day.exp.push(rec);
+        close();
+        commit(existing ? "Витрату змінено" : "Витрату додано");
+      };
+      amt.onkeydown = (e) => { if (e.key === "Enter") note.focus(); };
+      note.onkeydown = (e) => { if (e.key === "Enter") ok(); };
+      const notes = recentNotes();
+      return [
+        amt,
+        h("div", { style: "height:8px" }),
+        note,
+        notes.length ? h("div", { class: "suggest" }, notes.map((t) => h("button", { type: "button", onclick: () => { note.value = t; } }, t))) : null,
+        h("div", { class: "sheet-btns" },
+          h("button", { type: "button", class: "btn-primary", onclick: ok }, "Зберегти"),
+          existing ? h("button", { type: "button", class: "btn-danger", onclick: async () => {
+            close();
+            if (!(await confirmBox(`Видалити витрату ${existing.a} грн${existing.note ? ` («${existing.note}»)` : ""}?`))) return;
+            state.days[cur].exp.splice(idx, 1);
+            commit("Витрату видалено");
+          } }, "Видалити") : null,
+          h("button", { type: "button", onclick: () => close() }, "Скасувати"))
+      ];
+    });
+  }
+
+  /* ---------- Видача ЗП ---------- */
+  async function payClick(id) {
+    const day = viewDay();
+    const w = Calc.calcDay(day).workers.find((x) => x.id === id);
+    if (!w) return;
+    const name = w.name;
+    const calc = w.total;
+    const hint = w.road ? `Розраховано: ${w.zp} + дорога ${w.road} = ${calc} грн. Можна ввести іншу суму.` : `Розраховано: ${calc} грн. Можна ввести іншу суму.`;
+    if (day.paid[id] == null) {
+      const a = await askAmount(`${name} забрав ЗП`, calc, hint);
+      if (a === null) return;
+      editDay().paid[id] = a;
+      commit(`${name} забрав ${a} ✓`);
+      return;
+    }
+    const action = await sheet(`${name} забрав ${day.paid[id]} ✓`, (close) => [
+      h("div", { class: "sheet-btns" },
+        h("button", { type: "button", onclick: () => close("edit") }, "Змінити суму"),
+        h("button", { type: "button", class: "btn-danger", onclick: () => close("undo") }, "Скасувати «забрано»"),
+        h("button", { type: "button", onclick: () => close() }, "Закрити"))
+    ]);
+    if (action === "edit") {
+      const a = await askAmount(`${name} забрав ЗП`, day.paid[id], `Розраховано: ${calc} грн.`);
+      if (a === null) return;
+      editDay().paid[id] = a;
+      commit("Суму змінено");
+    } else if (action === "undo") {
+      if (!(await confirmBox(`Скасувати «${name} забрав ЗП»? ${day.paid[id]} грн повернуться в залишок.`, "Скасувати видачу"))) return;
+      delete editDay().paid[id];
+      commit("Видачу скасовано");
+    }
+  }
+
+  /* ---------- Рендер: Сьогодні ---------- */
+  function setValue(el, v) {
+    if (document.activeElement !== el) el.value = v;
+  }
+
+  function render() {
+    if (screen === "today") renderToday();
+    if (screen === "history") renderHistory();
+    if (screen === "rates") renderRates();
+    if (screen === "settings") renderSettings();
+  }
+
+  function setPane(name, from) {
+    pane = name;
+    $("pane-crew").hidden = name !== "crew";
+    $("pane-kasa").hidden = name !== "kasa";
+    const el = $(`pane-${name}`);
+    el.style.setProperty("--from", from ? `${from}px` : "0");
+    el.style.animation = "none";
+    void el.offsetWidth;          // перезапуск анімації
+    el.style.animation = "";
+    $("dot-crew").className = name === "crew" ? "on" : "";
+    $("dot-kasa").className = name === "kasa" ? "on" : "";
+    if (screen === "today") renderToday();
+    window.scrollTo(0, 0);
+  }
+
+  function renderToday() {
+    const day = viewDay();
+    const s = S();
+    const today = todayISO();
+    const d = parseISO(cur);
+
+    $("d-label").textContent = dmy(cur);
+    $("d-sub").textContent = cur === today ? "сьогодні" : WD_FULL[d.getDay()];
+    $("d-sub").className = cur === today ? "today" : "";
+    setValue($("d-input"), cur);
+    $("past-banner").hidden = cur === today;
+    $("past-text").textContent = cur < today ? `Редагується минулий день (${shortDate(cur)})` : `Майбутній день (${shortDate(cur)})`;
+
+    if (pane === "crew") renderCrew(day);
+    else renderKasa(day);
+  }
+
+  function renderCrew(day) {
+    const s = S();
+    $("setup-banner").hidden = s.workers.length > 0;
+    // Робітники з налаштувань + ті, кого вже видалили, але вони є в цьому дні
+    const rows = [...s.workers.map((w) => ({ id: w.id, name: w.name, role: w.role })),
+      ...day.crew.filter((c) => !workerById(c.id)).map((c) => ({ id: c.id, name: c.name, role: c.role }))];
+    $("crew-list").replaceChildren(...rows.map((w) => {
+      const c = day.crew.find((x) => x.id === w.id);
+      return h("div", { class: "crew-row", style: wc(w.id, day) },
+        h("button", { type: "button", class: "crew-toggle", "aria-pressed": String(Boolean(c)), onclick: () => toggleCrew(w.id) },
+          h("span", { class: "box", text: c ? "✓" : "" }),
+          h("span", { text: w.name }),
+          h("span", { class: "role", text: w.role === "boss" ? "шеф" : workerById(w.id) ? "" : "видалений" })),
+        c ? h("div", { class: "seg" },
+          h("button", { type: "button", "aria-pressed": String(c.start), onclick: () => setStart(w.id, true) }, "з початку дня"),
+          h("button", { type: "button", "aria-pressed": String(!c.start), onclick: () => setStart(w.id, false) }, "прийде пізніше")) : null);
+    }));
+
+    const stale = state.days[cur] ? staleCrew(day) : [];
+    $("stale-banner").hidden = !stale.length;
+    $("stale-text").textContent = `У цьому дні збережені старі ставки або дорога (${stale.map((c) => c.name).join(", ")}). Нові налаштування на нього не впливають.`;
+  }
+
+  function renderKasa(day) {
+    const c = Calc.calcDay(day);
+    const bals = Calc.balances({ ...state.days, [cur]: day });
+    const bal = bals[cur];
+    const today = todayISO();
+
+    $("k-date").textContent = cur === today ? `Сьогодні, ${dmy(cur).slice(0, 5)}` : shortDate(cur);
+    $("k-crew").textContent = day.crew.length ? day.crew.map((x) => x.name).join(", ") : "нікого не вибрано";
+
+    // Кнопки позначок
+    const present = presentAtEnd(day);
+    $("mark-btns").replaceChildren(...day.crew.map((x) => {
+      const isIn = present.has(x.id);
+      const b = h("button", { type: "button", class: isIn ? "out" : "", style: wc(x.id, day), onclick: () => addMark(x.id, isIn ? "out" : "in") },
+        isIn ? `○ ${x.name} пішов` : `● ${x.name} прийшов`);
+      b.addEventListener("pointerdown", (e) => e.preventDefault());   // клавіатура лишається відкритою
+      return b;
+    }));
+
+    // Стрічка записів
+    const rb = $("ribbon");
+    rb.replaceChildren();
+    const n = day.items.length;
+    $("rib-title").textContent = n ? `Записи · ${n}` : "Записи";
+    if (!n && !day.marks.length) rb.append(h("span", { class: "empty", text: "Записів ще немає" }));
+    const marks = Calc.sortedMarks(day);
+    let p = 0;
+    for (let i = 0; i <= n; i++) {
+      let marked = false;
+      while (p < marks.length && marks[p].i === i) {
+        const { m, k } = marks[p++];
+        const cr = day.crew.find((x) => x.id === m.w);
+        const chip = h("button", { type: "button", class: `chip mark${m.t === "out" ? " out" : ""}`, style: wc(m.w, day) },
+          `${m.t === "in" ? "●" : "○"}${cr ? cr.name : "?"}`);
+        bindMarkDrag(chip, k);
+        rb.append(chip);
+        marked = true;
+      }
+      if (i < n) {
+        if (i > 0 && !marked) rb.append(h("span", { class: "sep", text: "·" }));
+        const it = day.items[i];
+        rb.append(h("button", { type: "button", class: `chip${it.card ? " card" : ""}`, "data-i": i, onclick: () => entrySheet(i) }, it.card ? `💳 ${it.a}к` : String(it.a)));
+      }
+    }
+    $("rib-hint").hidden = !day.marks.length;
+    $("warns").replaceChildren(...c.warnings.map((t) => h("div", { class: "warn", text: `⚠ ${t}` })));
+
+    // Розрахунок
+    $("r-total").textContent = fmt(c.total);
+    $("r-cash").textContent = fmt(c.cash);
+    $("r-card").textContent = fmt(c.card);
+    $("zp-list").replaceChildren(...c.workers.map((w) => zpBox(day, w)));
+    if (!day.crew.length) $("zp-list").append(h("p", { class: "hint", text: "Виберіть, хто сьогодні на зміні (екран «Хто сьогодні»)." }));
+    $("r-step").textContent = c.workers.some((w) => w.role === "worker") ? `Округлення ЗП до ${c.step} грн. Натисніть на «сума × %», щоб змінити ставку відрізка вручну.` : "";
+
+    // Витрати
+    $("exp-sum").textContent = c.expenses ? `· ${fmt(c.expenses)} грн` : "";
+    $("exp-list").replaceChildren(...day.exp.map((e, i) =>
+      h("button", { type: "button", class: "exp-item", onclick: () => expenseSheet(i) }, h("span", { text: e.note || "без примітки" }), h("b", { text: `−${fmt(e.a)}` }))));
+
+    // Каса
+    $("t-cash").textContent = fmt(c.cash);
+    $("t-exp").textContent = fmt(c.expenses);
+    $("t-close").textContent = fmt(bal.close);
+    $("t-close").classList.toggle("neg", bal.close < 0);
+    setValue($("b-open"), bal.open);
+    const prevDate = Object.keys(state.days).filter((x) => x < cur).sort().pop();
+    $("b-open-src").textContent = bal.auto ? (prevDate ? `авто, з ${shortDate(prevDate)}` : "авто (перший день)") : `вручну (авто: ${fmt(bal.prev)})`;
+    $("b-auto").hidden = bal.auto;
+    $("b-cash").textContent = fmt(c.cash);
+    $("b-paid").textContent = fmt(c.paid);
+    $("b-exp").textContent = fmt(c.expenses);
+    $("b-close").textContent = fmt(bal.close);
+    $("b-close").classList.toggle("neg", bal.close < 0);
+
+    $("pay-list").replaceChildren(...c.workers.filter((w) => w.role === "worker" && (w.worked || w.paid != null)).map((w) => {
+      const btn = h("button", { type: "button", onclick: () => payClick(w.id) });
+      payButton(btn, w.name, w.paid, w.total);
+      return btn;
+    }));
+
+    $("sumline").textContent = Calc.summaryLine(day, c, bal);
+    $("del-day").disabled = !state.days[cur];
+  }
+
+  function zpBox(day, w) {
+    const cr = day.crew.find((x) => x.id === w.id);
+    if (w.role !== "worker") {
+      return h("div", { class: "zp", style: wc(w.id, day) },
+        h("div", { class: "lbl" }, h("span", { class: "dot" }), `${w.name} — шеф, ЗП не рахується`));
+    }
+    const formula = h("div", { class: "formula" }, `${w.name}: `);
+    if (!w.parts.length) formula.append(w.worked ? "0" : "ще не прийшов");
+    w.parts.forEach((p, k) => {
+      if (k) formula.append(" + ");
+      formula.append(h("button", { type: "button", class: `part${p.manual ? " manual" : ""}`, title: p.manual ? "Ставка змінена вручну" : "", onclick: () => partSheet(w, p) },
+        `${fmt(p.sum)} × ${fmtR(p.rate)}%${p.manual ? " ✎" : ""}`));
+    });
+    if (w.parts.length) formula.append(w.exact === w.zp ? ` = ${fmt(w.zp)}` : ` = ${fmtX(w.exact)} → ${fmt(w.zp)}`);
+    if (w.road) formula.append(` + дорога ${fmt(w.road)} = ${fmt(w.total)}`);
+
+    const roadA = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": `Дорога ${w.name}, грн`, value: cr.road.a, disabled: !cr.road.on });
+    roadA.addEventListener("change", () => {
+      const a = parseAmt(roadA.value);
+      if (a === null) { toast("Дорога — ціле число гривень", true); render(); return; }
+      editDay().crew.find((x) => x.id === w.id).road.a = a;
+      commit("Дорогу на цей день змінено");
+    });
+    return h("div", { class: "zp", style: wc(w.id, day) },
+      h("div", { class: "lbl" }, h("span", { class: "dot" }), `ЗП ${w.name}`),
+      h("div", { class: "big accent", text: fmt(w.total) }),
+      formula,
+      h("div", { class: "road" },
+        h("button", { type: "button", class: "toggle", "aria-pressed": String(cr.road.on), onclick: () => {
+          const x = editDay().crew.find((y) => y.id === w.id);
+          x.road.on = !x.road.on;
+          commit();
+        } }, cr.road.on ? "✓ Дорога сьогодні" : "Дорога сьогодні: ні"),
+        roadA));
+  }
+
+  function payButton(btn, name, paid, calc) {
+    btn.classList.toggle("done", paid != null);
+    btn.classList.toggle("btn-primary", paid == null && calc > 0);
+    if (paid == null) btn.textContent = `${name} забрав ЗП · ${fmt(calc)}`;
+    else btn.textContent = `✓ ${name} забрав ${fmt(paid)} — забрано${paid !== calc ? ` (розрах. ${fmt(calc)})` : ""}`;
+  }
+
+  /* ---------- Рендер: Історія ---------- */
+  function periodRange() {
+    const now = new Date();
+    if (period.kind === "week") {
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + period.offset * 7);
+      const from = iso(start);
+      const to = addDays(from, 6);
+      return { from, to, label: `${dmy(from).slice(0, 5)} – ${dmy(to)}` };
+    }
+    if (period.kind === "month") {
+      const first = new Date(now.getFullYear(), now.getMonth() + period.offset, 1);
+      const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+      return { from: iso(first), to: iso(last), label: `${MONTHS[first.getMonth()]} ${first.getFullYear()}` };
+    }
+    if (period.kind === "custom") return { from: $("per-from").value, to: $("per-to").value, label: "" };
+    return { from: "", to: "", label: "Усі дні" };
+  }
+
+  // Порядок робітників — як у налаштуваннях, видалені — в кінці
+  const byWorkerOrder = (a, b) => {
+    const k = (id) => { const i = S().workers.findIndex((w) => w.id === id); return i < 0 ? 1e9 : i; };
+    return k(a.id) - k(b.id);
+  };
+
+  function renderHistory() {
+    const { from, to, label } = periodRange();
+    document.querySelectorAll("#per-kind button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === period.kind)));
+    $("per-nav").hidden = period.kind === "all" || period.kind === "custom";
+    $("per-custom").hidden = period.kind !== "custom";
+    $("per-label").textContent = label;
+
+    const sum = Calc.periodSummary(state.days, from, to);
+    const stat = (name, value, cls = "", style = null) => h("div", { class: "stat", style }, h("span", {}, name), h("b", { class: cls, text: value }));
+    $("per-sum").replaceChildren(
+      h("h2", { text: "Підсумок за період" }),
+      h("div", { class: "lbl", text: "Каса" }),
+      h("div", { class: "big", text: fmt(sum.total) }),
+      h("div", { style: "margin-top:8px" },
+        stat("Днів", String(sum.days)),
+        stat("Готівкою", fmt(sum.cash)),
+        stat("💳 На картку", fmt(sum.card), "card-c"),
+        sum.workers.sort(byWorkerOrder).map((w) => stat(
+          [`ЗП ${w.name} `, h("small", { text: `${w.days} дн.${w.road ? `, з них дорога ${fmt(w.road)}` : ""}${w.paid !== w.total ? `, видано ${fmt(w.paid)}` : ""}` })],
+          fmt(w.total), "accent", wc(w.id))),
+        stat("Витрати", fmt(sum.expenses))));
+
+    const bals = Calc.balances(state.days);
+    const dates = Object.keys(state.days).filter((d) => (!from || d >= from) && (!to || d <= to)).sort().reverse();
+    $("hist-list").replaceChildren(...(dates.length ? dates.map((date) => {
+      const day = state.days[date];
+      const c = Calc.calcDay(day);
+      const who = day.crew.filter((x) => c.workers.find((w) => w.id === x.id).worked).map((x) => x.name);
+      const bits = [`готівка ${fmt(c.cash)}`];
+      if (c.card) bits.push(`💳 ${fmt(c.card)}`);
+      if (c.expenses) bits.push(`витрати ${fmt(c.expenses)}`);
+      bits.push(`залишок ${fmt(bals[date].close)}`);
+      const zps = c.workers.filter((w) => w.role === "worker" && w.worked);
+      return h("button", { type: "button", class: "hist-item", onclick: () => openDay(date) },
+        h("div", { class: "between" },
+          h("span", {}, `${shortDate(date)} `, h("span", { class: "mode", text: who.length ? who.join(", ") : "нікого" })),
+          h("span", { class: "num", text: fmt(c.total) })),
+        zps.length ? h("div", { class: "zps" }, zps.map((w) =>
+          h("span", { style: wc(w.id, day), text: `${w.name} ${fmt(w.total)}${w.paid != null ? " ✓" : ""}` }))) : null,
+        h("div", { class: "sub", text: bits.join(" · ") }));
+    }) : [h("p", { class: "empty", text: "За цей період днів немає." })]));
+
+    $("per-exp-sum").textContent = sum.expenses ? `· ${fmt(sum.expenses)} грн` : "";
+    $("per-exp").replaceChildren(...(sum.expList.length ? sum.expList.map((e) =>
+      h("div", { class: "exp-line" }, h("span", { class: "d", text: shortDate(e.date) }), h("span", { class: "n", text: e.note || "без примітки" }), h("b", { text: fmt(e.a) })))
+      : [h("p", { class: "empty", text: "Витрат немає." })]));
+  }
+
+  function openDay(date) {
+    cur = date;
+    followToday = date === todayISO();
+    show("today", "kasa");
+  }
+
+  /* ---------- Рендер: Ставки ---------- */
+  const COL_LABEL = { none: "Шефа немає", boss: "Шеф є" };
+  const ROW_LABEL = ["0", "1", "2", "3+"];
+
+  function renderRates() {
+    const s = S();
+    const workers = s.workers.filter((w) => w.role === "worker");
+    if (ratesWho !== "shared" && !workers.some((w) => w.id === ratesWho)) ratesWho = "shared";
+    $("rt-who").replaceChildren(
+      h("button", { type: "button", "aria-pressed": String(ratesWho === "shared"), onclick: () => { ratesWho = "shared"; renderRates(); } }, "Спільна"),
+      ...workers.map((w) => h("button", { type: "button", style: wc(w.id), "aria-pressed": String(ratesWho === w.id), onclick: () => { ratesWho = w.id; renderRates(); } },
+        `${w.name}${w.own ? " ✎" : ""}`)));
+
+    const w = ratesWho === "shared" ? null : workerById(ratesWho);
+    $("rt-title").textContent = w ? `Ставки: ${w.name}, %` : "Спільна таблиця ставок, %";
+    $("rt-own").hidden = !w;
+    $("rt-own-hint").hidden = !w;
+    if (w) {
+      $("rt-own").setAttribute("aria-pressed", String(Boolean(w.own)));
+      $("rt-own").textContent = w.own ? "✓ Свої ставки" : "Свої ставки: ні (як у спільній)";
+      $("rt-own-hint").textContent = w.own ? `${w.name} рахується за власною таблицею нижче.` : `${w.name} рахується за спільною таблицею. Увімкніть «Свої ставки», щоб змінити лише для нього.`;
+    }
+    const table = w ? (w.own || s.rates) : s.rates;
+    const editable = !w || Boolean(w.own);
+    $("rt-reset").disabled = !editable;
+
+    const grid = h("div", { class: `rt${editable ? "" : " off"}` },
+      h("div", { class: "hd", text: "Інших робітн. поруч" }),
+      h("div", { class: "hd", text: COL_LABEL.none }),
+      h("div", { class: "hd", text: COL_LABEL.boss }));
+    for (let r = 0; r < 4; r++) {
+      grid.append(h("div", { class: "rl", text: ROW_LABEL[r] }));
+      for (const col of ["none", "boss"]) grid.append(rateCell(table, col, r));
+    }
+    $("rt-table").replaceChildren(grid);
+  }
+
+  function rateCell(table, col, r) {
+    const where = `${ROW_LABEL[r]} інших, ${COL_LABEL[col].toLowerCase()}`;
+    const setRate = (v) => {
+      table[col][r] = v;
+      settingsChanged();
+      commit(`Ставка (${where}): ${fmtR(v)}% — для нових днів`);
+    };
+    const inp = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", "aria-label": `Ставка: ${where}`, value: fmtR(table[col][r]) });
+    inp.addEventListener("change", () => {
+      const v = parseRate(inp.value);
+      if (v === null || Math.round(v * 2) !== v * 2) { toast("Ставка — від 0 до 100 з кроком 0,5", true); renderRates(); return; }
+      setRate(v);
+    });
+    const step = (d) => setRate(Math.min(100, Math.max(0, Math.round((table[col][r] + d) * 2) / 2)));
+    return h("div", { class: "cell" },
+      h("button", { type: "button", "aria-label": "−0,5%", onclick: () => step(-0.5) }, "−"),
+      inp,
+      h("button", { type: "button", "aria-label": "+0,5%", onclick: () => step(0.5) }, "+"));
+  }
+
+  /* ---------- Рендер: Налаштування ---------- */
+  function renderSettings() {
+    const s = S();
+    $("w-list").replaceChildren(...(s.workers.length ? s.workers.map((w, k) => h("div", { class: "w-row", style: wc(w.id) },
+      h("span", { class: "dot" }),
+      h("div", { class: "nm" },
+        h("b", { text: w.name }),
+        h("small", { text: w.role === "boss" ? "шеф · ЗП не рахується" : `робітник · дорога ${fmt(w.road)} грн${w.own ? " · свої ставки" : ""}` })),
+      h("button", { type: "button", "aria-label": "Вище", disabled: k === 0, onclick: () => moveWorker(k, -1) }, "▲"),
+      h("button", { type: "button", "aria-label": "Нижче", disabled: k === s.workers.length - 1, onclick: () => moveWorker(k, 1) }, "▼"),
+      h("button", { type: "button", "aria-label": `Редагувати ${w.name}`, onclick: () => workerSheet(w) }, "✎")))
+      : [h("p", { class: "empty", text: "Список порожній." })]));
+    $("backup-info").textContent = s.lastBackup ? `Останній експорт: ${dmy(s.lastBackup)}` : "Експорт ще не робився.";
+  }
+
+  function moveWorker(k, d) {
+    const list = S().workers;
+    [list[k], list[k + d]] = [list[k + d], list[k]];
+    settingsChanged();
+    commit();
+  }
+
+  function workerSheet(existing) {
+    let role = existing ? existing.role : "worker";
+    const name = h("input", { type: "text", autocomplete: "off", placeholder: "Ім'я", value: existing ? existing.name : "" });
+    const road = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", value: existing ? existing.road : 0 });
+    sheet(existing ? `Робітник: ${existing.name}` : "Новий робітник", (close, paint) => {
+      const ok = () => {
+        const nm = name.value.trim().slice(0, 30);
+        const a = parseAmt(road.value);
+        if (!nm) { name.classList.add("bad"); name.focus(); return; }
+        if (S().workers.some((w) => w !== existing && w.name.toLowerCase() === nm.toLowerCase())) { toast("Таке ім'я вже є", true); name.classList.add("bad"); return; }
+        if (a === null) { road.classList.add("bad"); road.focus(); return; }
+        if (existing) {
+          existing.name = nm;
+          existing.role = role;
+          existing.road = a;
+          if (role === "boss") existing.own = null;
+          // Ім'я оновлюємо і в збережених днях (ставки й дорога там лишаються свої)
+          for (const day of Object.values(state.days)) for (const c of day.crew) if (c.id === existing.id) c.name = nm;
+        } else {
+          S().workers.push(Calc.newWorker(S(), nm, role, a));
+        }
+        settingsChanged();
+        close();
+        commit(existing ? "Збережено" : `${nm} доданий`);
+      };
+      name.onkeydown = (e) => { if (e.key === "Enter") road.focus(); };
+      road.onkeydown = (e) => { if (e.key === "Enter") ok(); };
+      return [
+        h("label", { class: "field" }, h("span", { text: "Ім'я" }), name),
+        h("div", { class: "seg" },
+          h("button", { type: "button", "aria-pressed": String(role === "worker"), onclick: () => { role = "worker"; paint(); } }, "Робітник"),
+          h("button", { type: "button", "aria-pressed": String(role === "boss"), onclick: () => { role = "boss"; paint(); } }, "Шеф")),
+        h("p", { class: "hint", text: role === "boss" ? "Шефу ЗП не рахується, але коли він поруч — ставки беруться з колонки «Шеф є»." : "Робітнику рахується ЗП за таблицею «Ставки»." }),
+        role === "worker" ? h("label", { class: "field" }, h("span", { text: "Оплата дороги, грн (додається до ЗП в день, коли працював)" }), road) : null,
+        h("div", { class: "sheet-btns" },
+          h("button", { type: "button", class: "btn-primary", onclick: ok }, "Зберегти"),
+          existing ? h("button", { type: "button", class: "btn-danger", onclick: async () => {
+            close();
+            if (!(await confirmBox(`Видалити ${existing.name} зі списку? Збережені дні з ним лишаться як є.`))) return;
+            S().workers.splice(S().workers.indexOf(existing), 1);
+            settingsChanged();
+            commit(`${existing.name} видалений`);
+          } }, "Видалити") : null,
+          h("button", { type: "button", onclick: () => close() }, "Скасувати"))
+      ];
+    });
+  }
+
+  function exportFile() {
+    const data = JSON.stringify({ app: "kasa-shynomontazhu", v: 3, exportedAt: new Date().toISOString(), settings: state.settings, days: state.days }, null, 1);
+    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    const a = h("a", { href: url, download: `kasa-${todayISO()}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    state.settings.lastBackup = todayISO();
+    save();
+    renderSettings();
+    toast("Файл збережено в «Завантаження»");
+  }
+
+  async function importFile(file) {
+    if (!file) return;
+    let data;
+    try {
+      data = Calc.normalizeState(JSON.parse(await file.text()));
+    } catch (err) {
+      toast(`Помилка імпорту: ${err.message}`, true);
+      return;
+    }
+    const nNow = Object.keys(state.days).length;
+    const nNew = Object.keys(data.days).length;
+    if (!(await confirmBox(`Імпорт замінить усі поточні дані (${nNow} дн.) даними з файлу (${nNew} дн.). Продовжити?`, "Замінити"))) return;
+    state = data;
+    settingsChanged();
+    commit("Дані імпортовано");
+  }
+
+  function showTests(target) {
+    let results;
+    try { results = runTests(); } catch (err) { results = [{ name: `Помилка: ${err.message}`, ok: false }]; }
+    const bad = results.filter((r) => !r.ok);
+    target.replaceChildren(
+      h("div", { class: bad.length ? "fail" : "ok", text: bad.length ? `✗ Помилок: ${bad.length} з ${results.length}` : `✓ Усі ${results.length} перевірок пройдено` }),
+      ...results.map((r) => h("div", { class: r.ok ? "ok" : "fail", text: `${r.ok ? "✓" : "✗"} ${r.name}${r.ok ? "" : ` — очікувалось ${JSON.stringify(r.expected)}, вийшло ${JSON.stringify(r.actual)}`}` })));
+    return bad.length === 0;
+  }
+
+  /* ---------- Навігація ---------- */
+  function show(name, paneName) {
+    // Повторне натискання «Сьогодні» перемикає екрани 1 ↔ 2
+    if (name === "today" && screen === "today" && !paneName) paneName = pane === "crew" ? "kasa" : "crew";
+    screen = name;
+    for (const s of ["today", "history", "rates", "settings"]) $(`scr-${s}`).hidden = s !== name;
+    document.querySelectorAll("nav.tabs button").forEach((b) => {
+      if (b.dataset.go === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    if (name === "today") setPane(paneName || pane);
+    else render();
+    window.scrollTo(0, 0);
+  }
+
+  function goDate(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    cur = date;
+    followToday = date === todayISO();
+    render();
+  }
+
+  // Свайп між «Хто сьогодні» і «Каса»
+  function bindSwipe() {
+    const area = $("scr-today");
+    let x0 = null, y0 = 0, t0 = 0;
+    area.addEventListener("touchstart", (e) => {
+      x0 = null;
+      if (e.touches.length !== 1 || e.target.closest(".chip.mark, input, .rt")) return;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+    }, { passive: true });
+    area.addEventListener("touchend", (e) => {
+      if (x0 === null || closeSheet) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      const dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - t0 > 800) return;
+      // Екран 1: свайп вправо → каса; екран 2: свайп вліво → назад (інший напрямок теж перемикає)
+      if (pane === "crew") setPane("kasa", dx > 0 ? -40 : 40);
+      else setPane("crew", dx < 0 ? 40 : -40);
+    }, { passive: true });
+  }
+
+  function setup() {
+    document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => show(b.dataset.go)));
+
+    $("d-prev").addEventListener("click", () => goDate(addDays(cur, -1)));
+    $("d-next").addEventListener("click", () => goDate(addDays(cur, 1)));
+    $("d-today").addEventListener("click", () => goDate(todayISO()));
+    $("d-input").addEventListener("change", () => goDate($("d-input").value));
+    $("d-input").addEventListener("click", (e) => { try { e.target.showPicker(); } catch (_) { /* старий браузер */ } });
+
+    $("to-kasa").addEventListener("click", () => setPane("kasa", 40));
+    $("to-crew").addEventListener("click", () => setPane("crew", -40));
+    $("stale-fix").addEventListener("click", async () => {
+      if (!(await confirmBox("Перерахувати цей день за поточними ставками й дорогою з налаштувань?", "Перерахувати", false))) return;
+      for (const c of staleCrew(viewDay())) {
+        const w = workerById(c.id);
+        c.rates = Calc.ratesFor(S(), w);
+        c.road.a = w.road;
+      }
+      commit("День перераховано за поточними ставками");
+    });
+    bindSwipe();
+
+    // Кнопки біля поля вводу не забирають фокус — клавіатура лишається відкритою
+    for (const id of ["k-dot", "k-card", "k-add"]) $(id).addEventListener("pointerdown", (e) => e.preventDefault());
+    const entry = $("entry");
+    $("k-dot").addEventListener("click", () => {
+      entry.focus();
+      entry.setRangeText(".", entry.selectionStart ?? entry.value.length, entry.selectionEnd ?? entry.value.length, "end");
+      entry.classList.remove("bad");
+    });
+    $("k-card").addEventListener("click", () => setCard(!cardNext));
+    $("k-add").addEventListener("click", () => { if (!entry.value.trim()) entry.focus(); else addFromInput(); });
+    entry.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addFromInput(); } });
+    entry.addEventListener("input", () => entry.classList.remove("bad"));
+
+    $("exp-add").addEventListener("click", () => expenseSheet(null));
+
+    $("b-open").addEventListener("change", () => {
+      const raw = $("b-open").value.trim();
+      const a = raw === "" ? null : parseAmt(raw);
+      if (raw !== "" && a === null) { toast("Залишок — ціле число гривень", true); render(); return; }
+      editDay().open = a;
+      commit(a === null ? "Залишок: авто" : "Залишок на початок змінено вручну");
+    });
+    $("b-auto").addEventListener("click", () => { editDay().open = null; commit("Залишок: авто"); });
+
+    $("copy-sum").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText($("sumline").textContent); toast("Скопійовано"); } catch (_) { toast("Не вдалося скопіювати", true); }
+    });
+    $("del-day").addEventListener("click", async () => {
+      if (!state.days[cur]) return;
+      if (!(await confirmBox(`Видалити всі дані за ${dmy(cur)}? Це не можна скасувати.`, "Видалити день"))) return;
+      delete state.days[cur];
+      commit("День видалено");
+    });
+
+    document.querySelectorAll("#per-kind button").forEach((b) => b.addEventListener("click", () => {
+      period.kind = b.dataset.kind;
+      period.offset = 0;
+      if (period.kind === "custom" && !$("per-from").value) {
+        $("per-from").value = addDays(todayISO(), -30);
+        $("per-to").value = todayISO();
+      }
+      renderHistory();
+    }));
+    $("per-prev").addEventListener("click", () => { period.offset--; renderHistory(); });
+    $("per-next").addEventListener("click", () => { period.offset++; renderHistory(); });
+    $("per-from").addEventListener("change", renderHistory);
+    $("per-to").addEventListener("change", renderHistory);
+
+    $("rt-own").addEventListener("click", async () => {
+      const w = workerById(ratesWho);
+      if (!w) return;
+      if (w.own) {
+        if (!(await confirmBox(`Вимкнути свої ставки для ${w.name}? Він рахуватиметься за спільною таблицею (у нових днях).`, "Вимкнути"))) return;
+        w.own = null;
+      } else {
+        w.own = Calc.cloneRates(S().rates);
+      }
+      settingsChanged();
+      commit();
+    });
+    $("rt-reset").addEventListener("click", async () => {
+      const w = ratesWho === "shared" ? null : workerById(ratesWho);
+      if (!(await confirmBox(`Скинути ${w ? `ставки ${w.name}` : "спільну таблицю"} до значень за замовчуванням (45 / 25 сам, 22,5 з іншими)?`, "Скинути"))) return;
+      if (w) w.own = Calc.cloneRates(Calc.DEFAULT_RATES); else S().rates = Calc.cloneRates(Calc.DEFAULT_RATES);
+      settingsChanged();
+      commit("Ставки скинуто");
+    });
+
+    $("w-add").addEventListener("click", () => workerSheet(null));
+    $("exp-btn").addEventListener("click", exportFile);
+    $("imp-btn").addEventListener("click", () => $("imp-file").click());
+    $("imp-file").addEventListener("change", (e) => { importFile(e.target.files[0]); e.target.value = ""; });
+    $("test-btn").addEventListener("click", () => showTests($("test-out")));
+
+    // Ховаємо нижнє меню, коли відкрита клавіатура
+    document.addEventListener("focusin", (e) => {
+      if (e.target.matches("input:not([type=date]):not([type=file])") && !dlg.contains(e.target)) document.body.classList.add("kbd");
+    });
+    document.addEventListener("focusout", () => document.body.classList.remove("kbd"));
+
+    // Після півночі застосунок сам переходить на новий день
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && followToday && cur !== todayISO()) goDate(todayISO());
+    });
+
+    let installEvent = null;
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; $("install-btn").hidden = false; });
+    $("install-btn").addEventListener("click", async () => {
+      if (!installEvent) return;
+      installEvent.prompt();
+      await installEvent.userChoice;
+      installEvent = null;
+      $("install-btn").hidden = true;
+    });
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+    // Старт: якщо день уже почато — одразу каса, інакше «Хто сьогодні»
+    const startDay = state.days[cur];
+    show("today", startDay && (startDay.items.length || startDay.crew.length) ? "kasa" : "crew");
+
+    if (new URLSearchParams(location.search).has("test")) {
+      const box = h("div", { id: "test-results", class: "card tests" });
+      document.querySelector(".app").prepend(box);
+      document.body.dataset.tests = showTests(box) ? "pass" : "fail";
+    }
+  }
+
+  setup();
+  </script>
+</body>
+</html>
